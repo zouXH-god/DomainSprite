@@ -44,7 +44,11 @@ func deprecatedFast(c *gin.Context) {
 }
 
 func IpToDomainRecord(c *gin.Context) {
-	host := c.RemoteIP()
+	host, err := fastClientIPv4(c)
+	if err != nil {
+		requestModel.BadRequest(c, err.Error())
+		return
+	}
 	fastOperationMu.Lock()
 	defer fastOperationMu.Unlock()
 	var existing models.FastDDNSRecord
@@ -143,13 +147,25 @@ type fastUpdateRequest struct {
 	Token string `json:"token" form:"token" binding:"required"`
 }
 
+func fastClientIPv4(c *gin.Context) (string, error) {
+	ip := net.ParseIP(c.ClientIP())
+	if ip == nil || ip.To4() == nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsMulticast() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() {
+		return "", errors.New("无法识别有效的客户端 IPv4 地址，请检查反向代理和真实 IP 转发配置")
+	}
+	return ip.To4().String(), nil
+}
+
 func UpdateForToken(c *gin.Context) {
 	var req fastUpdateRequest
 	if err := c.ShouldBind(&req); err != nil {
 		requestModel.BadRequest(c, err.Error())
 		return
 	}
-	host := c.RemoteIP()
+	host, err := fastClientIPv4(c)
+	if err != nil {
+		requestModel.BadRequest(c, err.Error())
+		return
+	}
 	fastOperationMu.Lock()
 	defer fastOperationMu.Unlock()
 	var row models.FastDDNSRecord

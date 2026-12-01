@@ -99,6 +99,9 @@ func main() {
 	}
 	certificate.StartMaintenance()
 	r := gin.Default()
+	if err := utils.ConfigureTrustedProxies(r); err != nil {
+		log.Fatal(err)
+	}
 	r.Use(func(c *gin.Context) {
 		requestID := c.GetHeader("X-Request-ID")
 		if requestID == "" {

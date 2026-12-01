@@ -70,6 +70,15 @@ go build .
 
 ### 快速 DDNS 数据迁移
 
+快速 DDNS 创建和更新接口会读取可信代理转发的客户端 IPv4。当前仅信任本机 `127.0.0.1` 和 `::1` 反向代理；Nginx 代理至 `http://127.0.0.1:2485` 时，请保留：
+
+```nginx
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+```
+
+公网直连请求携带的来源头不会被信任；回环、未指定、组播、链路本地地址和 IPv6 地址会返回 400，避免写入 A 记录。如果之前因反向代理记录了 `127.0.0.1`，部署此修复后使用原有 Token 再更新一次即可，无需删除客户端状态文件。通过其他代理地址或容器网络转发时，需要按实际拓扑调整服务端可信代理列表。
+
 快速解析记录现已存储在 SQLite。升级启动时，如果快速解析数据目录中存在 `fastData.json`，程序会在数据库事务中自动导入记录和编号状态，并使用数据库主密钥加密原有 token。导入成功后，原文件会原子改名为 `fastData.json.bak`；后续启动不会读取 `.bak` 文件。
 
 迁移前建议额外备份 `database.db` 和 `fastData.json`。如果 JSON 损坏、记录缺少 token/RecordId、DNS 账号未配置，或目标 `.bak` 已存在，服务会拒绝启动而不会覆盖原文件。管理后台的“设置 → 快速解析承载配置”用于选择 DNS 账号、承载域名和编号规则。
